@@ -1,0 +1,14 @@
+# Node (app)
+app/node_modules/
+app/dist/
+
+# Python cache
+**/__pycache__/
+*.pyc
+
+# Generated PRIVATE hub artifacts — must NEVER be committed (may contain personal content)
+**/data.dev.js
+**/index.dev.html
+
+# macOS
+.DS_Store

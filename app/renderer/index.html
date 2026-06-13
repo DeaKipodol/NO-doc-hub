@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>문서 허브</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="tb-brand" id="brandIco" title="문서 허브"></div>
+      <div class="tb-nav">
+        <button id="btnBack" class="icon-btn" title="이전 문서 (뒤로)" disabled></button>
+        <button id="btnFwd" class="icon-btn" title="다음 문서 (앞으로)" disabled></button>
+        <button id="btnRefresh" class="icon-btn" title="새로고침 — 문서를 다시 빌드 (⌘R)"></button>
+      </div>
+      <div id="tabs" class="tabs"></div>
+      <div class="tb-actions">
+        <button id="btnAdd" class="tb-add" title="허브 폴더를 골라 목록에 추가합니다">
+          <span class="ico" id="addIco"></span><span>허브 폴더 추가</span>
+        </button>
+        <button id="btnSettings" class="icon-btn" title="설정 · 프로젝트 관리"></button>
+      </div>
+    </header>
+
+    <main id="stage">
+      <div id="empty" class="empty">
+        <div class="empty-inner">
+          <div class="empty-mark">📚</div>
+          <h1>문서 허브</h1>
+          <p id="emptyMsg">상단 ＋ 로 허브 폴더를 추가하거나,<br>프로젝트에서 <code>/doc-hub</code> 를 실행하세요.</p>
+        </div>
+      </div>
+      <!-- 선택 시 <webview> 가 여기에 동적으로 들어간다 -->
+    </main>
+  </div>
+
+  <!-- 설정 + 프로젝트 관리 모달 -->
+  <div id="settingsModal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>설정</h2>
+      <label class="field">
+        <span>기록부(registry.json) 경로</span>
+        <input id="registryPathInput" type="text" spellcheck="false" />
+      </label>
+      <p class="hint" id="registryHint"></p>
+
+      <h3 class="mgmt-title">프로젝트 관리</h3>
+      <div id="mgmtList" class="mgmt-list"></div>
+
+      <div class="modal-actions">
+        <button id="settingsCancel" class="btn">닫기</button>
+        <button id="settingsSave" class="btn primary">기록부 경로 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="icons.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- 자동 생성 파일 — 직접 수정 금지. _hub/index.template.html 을 고치고 `python3 _hub/build.py` 로 재생성. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>doc-hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;900&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="_hub/lib/highlight-theme.css">
+<link rel="stylesheet" href="_hub/style.css">
+</head>
+<body>
+  <button class="side-reopen" id="sideReopen" id="btnSideReopen">☰</button>
+
+  <aside id="sidebar">
+    <header class="brand">
+      <div class="brand-mark">D</div>
+      <div class="brand-text">
+        <div class="brand-title">doc-hub</div>
+        <div class="brand-sub" id="brandSub" id="brandSub"></div>
+      </div>
+      <button class="side-collapse" id="sideCollapse" id="btnSideCollapse">«</button>
+    </header>
+
+    <div class="search">
+      <input id="search" type="search" placeholder="" autocomplete="off" spellcheck="false" />
+      <button id="searchClear" id="btnSearchClear">×</button>
+    </div>
+
+    <nav id="tree" class="tree" aria-label=""></nav>
+
+    <footer class="side-foot">
+      <span id="genAt"></span>
+      <span id="rebuildHint"></span>
+    </footer>
+  </aside>
+
+  <main id="main">
+    <div id="welcome" class="welcome">
+      <div class="welcome-inner">
+        <div class="welcome-seal">D</div>
+        <h1>doc-hub</h1>
+        <p class="lede">Static offline document hub for any folder — double-click index.html to browse.<br>A Claude Code skill.</p>
+        <div class="welcome-stats" id="welcomeStats"></div>
+        <div class="welcome-featured">
+          <div class="wf-label" id="wfLabel"></div>
+          <div class="wf-grid" id="featuredGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <article id="docframe" hidden>
+      <div class="doc-bar">
+        <div class="doc-bar-path" id="docPath"></div>
+        <div class="doc-bar-actions">
+          <button id="openNew" class="btn"></button>
+        </div>
+      </div>
+      <div id="docbody"></div>
+    </article>
+  </main>
+
+  <script src="_hub/lib/marked.min.js"></script>
+  <script src="_hub/lib/highlight.min.js"></script>
+  <script src="_hub/data.public.js"></script>
+  <script src="_hub/app.js"></script>
+</body>
+</html>

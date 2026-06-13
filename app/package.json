@@ -1,0 +1,42 @@
+{
+  "name": "doc-hub-app",
+  "version": "0.1.0",
+  "description": "내 모든 문서 허브를 한 창에서 살아있게 보는 데스크톱 앱",
+  "main": "main.js",
+  "author": "doc-hub",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --mac --dir",
+    "dist": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "com.dochub.app",
+    "productName": "DocHub",
+    "asar": false,
+    "directories": { "output": "dist" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "webview-preload.js",
+      "registry.js",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "CFBundleDisplayName": "문서 허브"
+      },
+      "target": [{ "target": "dir", "arch": "arm64" }]
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "lucide-static": "^1.17.0"
+  }
+}
