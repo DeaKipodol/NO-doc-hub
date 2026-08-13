@@ -4,7 +4,7 @@
   --rule:#C9C0AC; --rule-soft:#E2DAC6;
   --seal:#A12821; --seal-soft:#D8C2BE;
   --sidebar:#211D17; --sidebar-2:#2B261E; --sidebar-ink:#E9E1CE;
-  --sidebar-faint:#9C9382; --sidebar-rule:#3A342A;
+  --sidebar-faint:#9C9382; --sidebar-rule:#3A342A; --sidebar-guide:#4E4736;
   --serif:'Noto Serif KR','Apple SD Gothic Neo',serif;
   --sans:'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;
   --mono:'IBM Plex Mono','SFMono-Regular',Menlo,monospace;
@@ -30,6 +30,10 @@ body.resizing-sidebar{cursor:col-resize;user-select:none}
 body.resizing-sidebar .doc-iframe{pointer-events:none}
 .brand{display:flex;align-items:center;gap:12px;padding:20px 20px 16px;
   border-bottom:1px solid var(--sidebar-rule)}
+/* 제목을 누르면 첫 화면으로 — 클릭할 수 있음을 호버로 알린다 */
+.brand-home{cursor:pointer}
+.brand-home:hover .brand-title{color:#fff}
+.brand-home:hover .brand-mark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .brand-mark{width:38px;height:38px;flex:0 0 38px;border-radius:7px;
   background:var(--seal);color:#F4EFE3;font-family:var(--serif);font-weight:900;
   font-size:22px;display:grid;place-items:center;
@@ -44,14 +48,18 @@ body.resizing-sidebar .doc-iframe{pointer-events:none}
 
 /* 접힘 상태 */
 #sidebar{transition:margin-left .2s ease}
-body.sidebar-collapsed #sidebar{margin-left:calc(-1px - var(--sidebar-w,320px))}
+body.sidebar-collapsed #sidebar,
+html.pre-collapsed #sidebar{margin-left:calc(-1px - var(--sidebar-w,320px))}
+/* 첫 그림에서만 쓰는 예비 상태 — app.js 가 뜨면 body 클래스로 넘기고 이 클래스는 뗀다.
+   전환 애니메이션도 잠깐 꺼서 로드 순간에 미끄러져 들어오는 것처럼 보이지 않게 한다. */
+html.pre-collapsed #sidebar{transition:none}
 .side-reopen{position:fixed;top:13px;left:14px;z-index:60;display:none;
   width:38px;height:38px;border-radius:9px;cursor:pointer;
   background:var(--sidebar);color:var(--sidebar-ink);border:1px solid #000;
   font-size:17px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .side-reopen:hover{background:var(--seal);color:#F4EFE3}
 body.sidebar-collapsed .side-reopen{display:grid;place-items:center}
-body.sidebar-collapsed .doc-bar{padding-left:66px}
+body.sidebar-collapsed .doc-pane:first-child .pane-head{padding-left:62px}
 body.sidebar-collapsed .welcome{padding-left:66px}
 
 .search{position:relative;padding:14px 16px 10px}
@@ -86,15 +94,23 @@ body.preview-public .is-private{display:none !important}
 .t-dir{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;
   user-select:none;font-size:13px;color:var(--sidebar-ink)}
 .t-dir:hover{background:var(--sidebar-2)}
-.t-dir .caret{font-size:10px;color:var(--sidebar-faint);transition:transform .15s;width:10px;display:inline-block}
+/* 접기/펴기 화살표 — 폴더 이름(13px)보다 살짝 큰 18px 셰브론 */
+.t-dir .caret{width:18px;height:18px;flex:0 0 18px;color:var(--sidebar-ink);
+  display:inline-flex;align-items:center;justify-content:center;transition:transform .15s}
+.t-dir .caret svg{width:18px;height:18px;display:block;stroke-width:2.25}
 .t-group.collapsed > .t-children{display:none}
 .t-group.collapsed > .t-dir .caret{transform:rotate(-90deg)}
-.t-dir .t-dir-name{font-weight:600;letter-spacing:.01em}
-.t-dir .t-count{margin-left:auto;font-size:10.5px;color:var(--sidebar-faint);font-family:var(--mono)}
-.t-children{margin-left:14px;border-left:1px solid var(--sidebar-rule);padding-left:4px}
+.t-dir .t-dir-name{font-weight:700;letter-spacing:.01em}
+.t-dir .t-count{margin-left:auto;font-size:10px;font-weight:600;font-family:var(--mono);color:#CDC4B0;
+  background:rgba(255,255,255,.07);padding:1.5px 6px;border-radius:8px;line-height:1.4}
+.t-children{margin-left:19px;border-left:1.5px solid var(--sidebar-guide);padding-left:9px}
+/* 지금 보고 있는 문서를 품은 조상 폴더는 이름을 밝게·굵게 — 깊은 트리에서도 "지금 어디 안인지" 바로 보이게 */
+.t-group.is-ancestor > .t-dir{color:#fff}
+.t-group.is-ancestor > .t-dir .t-dir-name{color:#fff}
+.t-group.is-ancestor > .t-dir .caret{color:var(--seal-soft)}
 
 .t-file{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:6px;cursor:pointer;
-  font-size:12.5px;color:#CBC3B1;line-height:1.35}
+  font-size:12.5px;color:#D6CDBA;line-height:1.35}
 .t-file:hover{background:var(--sidebar-2);color:#fff}
 .t-file.active{background:var(--seal);color:#F4EFE3}
 .t-file.active .t-ico{opacity:1}
@@ -105,10 +121,54 @@ body.preview-public .is-private{display:none !important}
 .t-ext{flex:0 0 auto;margin-left:1px;font-family:var(--mono);font-size:9px;font-weight:700;
   text-transform:uppercase;letter-spacing:.04em;color:#CDC4B0;background:rgba(255,255,255,.07);
   padding:1.5px 5px;border-radius:4px;line-height:1.4}
+/* 시간순으로 줄 세웠을 때만 나오는 날짜 — 이름을 밀어내지 않게 끝에 고정폭으로 붙인다 */
+.t-time{flex:0 0 auto;font-family:var(--mono);font-size:9.5px;letter-spacing:-.01em;
+  color:var(--sidebar-faint);opacity:.8}
+.t-file:hover .t-time,.t-file.active .t-time{color:inherit;opacity:.85}
 .t-file:hover .t-ext{background:rgba(255,255,255,.12);color:#E9E1CE}
 .t-file.active .t-ext{background:rgba(255,255,255,.2);color:#F4EFE3}
 .ico-md{color:#9DB7C9}.ico-html{color:#D8A24A}.ico-image{color:#A6C396}
 .t-file.active .ico-md,.t-file.active .ico-html,.t-file.active .ico-image{color:#F4EFE3}
+
+/* 정렬 바 — 트리와 '한눈에 보기'가 같은 정렬 모드를 쓴다 */
+.sort-bar{display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:0}
+.sort-bar .sort-label{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--sidebar-faint)}
+.sort-bar select{flex:1 1 auto;min-width:0;background:var(--sidebar-2);color:var(--sidebar-ink);
+  border:1px solid var(--sidebar-rule);border-radius:7px;padding:6px 9px;
+  font-family:var(--sans);font-size:12px;cursor:pointer;outline:none}
+.sort-bar select:focus{border-color:var(--seal);box-shadow:0 0 0 2px rgba(161,40,33,.22)}
+
+/* 다중 선택(앱 모드 전용) — ⌘/Shift+클릭·드래그로 고른 파일 */
+.t-file.selected{background:#3C4A55;color:#fff;box-shadow:inset 2px 0 0 var(--accent-split)}
+.t-file.selected:hover{background:#465662}
+.t-file.selected.active{background:var(--seal)}
+/* 열려 있는(탭에 있는) 문서는 왼쪽에 얇은 표식 — 지금 보고 있는 문서(.active)와 구분된다 */
+.t-file.opened:not(.active){box-shadow:inset 2px 0 0 var(--sidebar-guide)}
+body.dragging-doc{cursor:grabbing}
+.action-bar{display:flex;align-items:center;gap:6px;margin:0 16px 10px;padding:8px 10px;
+  background:var(--sidebar-2);border:1px solid var(--sidebar-rule);border-radius:9px;flex-wrap:wrap}
+.action-bar[hidden]{display:none}
+.action-count{font-size:11.5px;color:var(--sidebar-faint);margin-right:auto}
+.action-btn{font-size:11px;padding:5px 9px;border-radius:6px;cursor:pointer;
+  background:none;border:1px solid var(--sidebar-rule);color:var(--sidebar-ink)}
+.action-btn:hover{border-color:var(--seal);color:#F4EFE3;background:var(--seal)}
+.action-btn.ghost{color:var(--sidebar-faint)}
+.action-btn.ghost:hover{background:var(--sidebar-2);color:var(--sidebar-ink);border-color:var(--sidebar-rule)}
+
+/* 이동 대상 폴더 선택 모달 */
+.move-modal-overlay{position:fixed;inset:0;background:rgba(15,13,10,.5);display:flex;
+  align-items:center;justify-content:center;z-index:70}
+.move-modal-overlay[hidden]{display:none}
+.move-modal-card{background:var(--paper);border:1px solid var(--rule);border-radius:14px;
+  padding:20px;width:min(360px,88vw);max-height:74vh;display:flex;flex-direction:column;
+  box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.move-modal-title{font-family:var(--serif);margin:0 0 12px;font-size:16px;color:var(--ink)}
+.move-modal-list{overflow-y:auto;border:1px solid var(--rule);border-radius:9px;padding:4px;
+  margin-bottom:14px;background:#fff}
+.move-modal-item{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink-soft)}
+.move-modal-item:hover{background:var(--paper-2)}
+.move-modal-item.active{background:var(--seal);color:#F4EFE3}
+.move-modal-actions{display:flex;justify-content:flex-end;gap:8px}
 
 .side-foot{padding:11px 16px;border-top:1px solid var(--sidebar-rule);
   font-size:10.5px;color:var(--sidebar-faint);line-height:1.6}
@@ -128,12 +188,25 @@ body.preview-public .is-private{display:none !important}
 .welcome h1{font-family:var(--serif);font-weight:900;font-size:34px;margin:0 0 12px;letter-spacing:.01em}
 .welcome .lede{color:var(--ink-soft);font-size:15px;line-height:1.8;margin:0 0 28px}
 .welcome-stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:36px}
-.wstat{background:#fff8;border:1px solid var(--rule);border-radius:10px;padding:12px 20px;min-width:88px}
+/* 통계 카드 = '한눈에 보기' 종류 선택 탭 (문서 / 시각자료 / 이미지) */
+.wstat{background:#fff8;border:1px solid var(--rule);border-radius:10px;padding:12px 20px;min-width:88px;
+  cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
+.wstat:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(26,24,20,.08);border-color:var(--seal-soft)}
+.wstat.active{border-color:var(--seal);background:#fff;box-shadow:0 6px 18px rgba(161,40,33,.12)}
+.wstat.active .l{color:var(--seal);font-weight:700}
 .wstat .n{font-family:var(--serif);font-weight:700;font-size:24px;color:var(--seal)}
 .wstat .l{font-size:11.5px;color:var(--ink-soft);margin-top:2px}
 
 .welcome-featured{text-align:left;border-top:1px solid var(--rule);padding-top:26px}
-.wf-label{font-family:var(--serif);font-weight:700;font-size:14px;margin-bottom:14px;color:var(--ink)}
+.wf-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.wf-label{flex:1 1 auto;font-family:var(--serif);font-weight:700;font-size:14px;color:var(--ink)}
+/* 시각 표시 토글 — 켜진 것만 카드에 그 시각이 붙는다 */
+.wf-times{flex:0 0 auto;display:flex;gap:6px}
+.wf-time-chip{font:inherit;font-size:11px;line-height:1;color:var(--ink-faint);cursor:pointer;
+  background:transparent;border:1px solid var(--rule);border-radius:999px;padding:5px 10px;
+  transition:background .12s,color .12s,border-color .12s}
+.wf-time-chip:hover{border-color:var(--seal-soft);color:var(--ink-soft)}
+.wf-time-chip.on{background:var(--seal);border-color:var(--seal);color:#F4EFE3;font-weight:600}
 .wf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
 .wf-card{background:#fffc;border:1px solid var(--rule);border-radius:10px;padding:13px 14px;cursor:pointer;
   transition:transform .12s,box-shadow .12s,border-color .12s;text-align:left}
@@ -143,27 +216,132 @@ body.preview-public .is-private{display:none !important}
 .wf-card .wf-title{font-weight:600;font-size:13px;margin-top:6px;line-height:1.4;color:var(--ink)}
 .wf-card .wf-path{font-size:10.5px;color:var(--ink-faint);font-family:var(--mono);margin-top:5px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 만든 날·고친 날 — 제목·경로와 섞이지 않게 옅은 선 아래로 내린다 */
+.wf-card .wf-time{margin-top:9px;padding-top:8px;border-top:1px dashed var(--rule);
+  display:flex;flex-direction:column;gap:3px}
+.wf-time-row{display:flex;align-items:baseline;gap:6px;font-size:10.5px;color:var(--ink-faint)}
+.wf-time-row .k{flex:0 0 auto;font-size:9.5px;letter-spacing:.02em}
+.wf-time-row .v{flex:1 1 auto;font-family:var(--mono);text-align:right;white-space:nowrap}
+/* 지금 정렬 기준이 되는 시각은 또렷하게 — 무엇으로 줄 세웠는지 카드에서 바로 보이도록 */
+.wf-time-row.is-key{color:var(--seal)}
+.wf-time-row.is-key .v{font-weight:600}
 
-/* 문서 뷰 */
-.doc-bar{display:flex;align-items:center;gap:12px;padding:14px 28px;border-bottom:1px solid var(--rule);
-  background:#fffa;backdrop-filter:blur(4px)}
-.doc-bar-path{font-family:var(--mono);font-size:12px;color:var(--ink-soft);overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
-.doc-bar-actions{margin-left:auto;display:flex;gap:8px}
+/* ───────── 문서 패널 · 탭 · 분할 ─────────
+   #docframe > .panes > .doc-pane [+ .pane-splitter + .doc-pane]
+   패널 하나 = [탭줄 + 도구] + 본문. 탭줄에 문서 이름이 있으므로 따로 고정 바를 두지 않는다. */
+.panes{position:relative;flex:1;min-height:0;display:flex;align-items:stretch}
+.doc-pane{flex:1 1 0;min-width:0;display:flex;flex-direction:column;background:var(--paper)}
+.doc-pane + .doc-pane{border-left:1px solid var(--rule)}
+
+.pane-head{position:relative;z-index:5;display:flex;align-items:center;gap:6px;
+  padding:0 8px;min-height:38px;border-bottom:1px solid var(--rule);background:#fffa;
+  backdrop-filter:blur(4px)}
+.pane-actions{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+/* 분할했을 때만: 어느 쪽이 "지금 작업 중인 패널"인지 위쪽 띠로 표시 */
+body.has-split .doc-pane.is-active .pane-head{box-shadow:inset 0 2px 0 var(--seal)}
+
+.pane-tabs{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:2px;
+  overflow-x:auto;scrollbar-width:none;padding:5px 0}
+.pane-tabs::-webkit-scrollbar{display:none}
+.pane-tab{flex:0 0 auto;max-width:200px;display:flex;align-items:center;gap:6px;
+  height:28px;padding:0 4px 0 9px;border-radius:7px;cursor:pointer;
+  border:1px solid transparent;color:var(--ink-soft);font-size:12.5px;
+  transition:transform .15s cubic-bezier(.2,.7,.3,1)}
+/* 끌고 있는 탭은 흐리게 — 자리를 비운 쪽이 어디인지 보인다 */
+.pane-tab.is-dragging{opacity:.35}
+.pane-tab:hover{background:var(--paper-2)}
+.pane-tab.active{background:var(--paper-3);border-color:var(--rule);color:var(--ink);font-weight:600}
+.pane-tab-ico{flex:0 0 15px;display:flex;align-items:center;opacity:.75}
+.pane-tab-ico svg{width:14px;height:14px;display:block}
+.pane-tab-name{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* padding:0 필수 — 버튼 기본 좌우 패딩이 box-sizing:border-box 와 맞물려 아이콘을 찌그러뜨린다 */
+.pane-tab-close{flex:0 0 auto;width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer;
+  border-radius:6px;color:var(--ink-soft);display:inline-flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .12s}
+.pane-tab-close svg{width:16px;height:16px;display:block;stroke-width:2.5}
+.pane-tab:hover .pane-tab-close,.pane-tab.active .pane-tab-close{opacity:.65}
+.pane-tab-close:hover{opacity:1;background:var(--paper-3);color:var(--seal)}
+
+/* 홈 버튼 — 탭을 닫지 않고도 첫 화면으로 */
+.pane-home{flex:0 0 auto;width:30px;height:30px;padding:0;border:1px solid transparent;background:none;
+  cursor:pointer;border-radius:8px;color:var(--ink-soft);display:inline-flex;
+  align-items:center;justify-content:center;margin-right:2px}
+.pane-home svg{width:17px;height:17px;display:block;stroke-width:2.25}
+.pane-home:hover{background:var(--paper-2);color:var(--seal);border-color:var(--rule)}
+
+/* 첫 화면에서 보던 문서로 돌아가는 버튼 */
+.back-to-docs{align-self:flex-start;margin-bottom:22px;padding:8px 15px;border-radius:9px;
+  border:1px solid var(--rule);background:#fff;color:var(--ink-soft);cursor:pointer;
+  font-family:var(--sans);font-size:12.5px;font-weight:600}
+.back-to-docs:hover{border-color:var(--seal);color:var(--seal)}
+.back-to-docs[hidden]{display:none}
+
+.pane-close{flex:0 0 auto;width:28px;height:28px;padding:0;border:1px solid transparent;background:none;
+  cursor:pointer;border-radius:7px;color:var(--ink-soft);display:inline-flex;
+  align-items:center;justify-content:center}
+.pane-close[hidden]{display:none}
+.pane-close svg{width:17px;height:17px;display:block;stroke-width:2.5}
+.pane-close:hover{background:var(--paper-2);color:var(--seal);border-color:var(--rule)}
+
+.pane-splitter{flex:0 0 6px;margin:0 -3px;cursor:col-resize;background:transparent;z-index:6;position:relative}
+.pane-splitter:hover,body.resizing-split .pane-splitter{background:rgba(161,40,33,.22)}
+body.resizing-split{cursor:col-resize;user-select:none}
+body.resizing-split .doc-iframe{pointer-events:none}
+
+/* 드래그 중 "여기에 놓으면 이렇게 됩니다" 미리보기 */
+.drop-hint{position:absolute;z-index:20;pointer-events:none;
+  background:rgba(161,40,33,.13);border:2px dashed var(--seal);border-radius:10px;
+  display:flex;align-items:center;justify-content:center}
+.drop-hint[hidden]{display:none}
+.drop-hint-label{background:var(--seal);color:#F4EFE3;font-size:12.5px;font-weight:700;
+  padding:6px 14px;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.25)}
 /* 앱(Electron) 모드 전용 — 파일 휴지통 (정적 더블클릭에선 docHubApp 이 없어 버튼 자체가 안 생김) */
 .t-trash{margin-left:2px;opacity:0;cursor:pointer;font-size:12px;line-height:1;padding:2px 5px;border-radius:5px;flex:0 0 auto}
 .t-file:hover .t-trash{opacity:.5}
 .t-trash:hover{opacity:1;background:rgba(255,255,255,.2)}
+
+/* 이름 바꾸기 — 평소엔 숨어 있다가 그 줄에 마우스를 얹으면 나타난다 */
+.t-rename{margin-left:2px;opacity:0;cursor:pointer;line-height:0;padding:3px 4px;border-radius:5px;flex:0 0 auto}
+.t-rename svg{width:12px;height:12px;display:block}
+.t-file:hover .t-rename{opacity:.5}
+.t-rename:hover{opacity:1;background:rgba(255,255,255,.2)}
+/* 편집 중인 줄: 입력칸이 이름칸 자리를 그대로 물려받는다(줄 높이가 흔들리지 않게) */
+.t-file.renaming{background:var(--sidebar-2);cursor:default}
+.t-file.renaming .t-rename,.t-file.renaming .t-trash{opacity:0;pointer-events:none}
+.t-rename-input{flex:1 1 auto;min-width:0;font:inherit;font-size:12.5px;color:#fff;
+  background:rgba(0,0,0,.35);border:1px solid var(--seal-soft);border-radius:5px;
+  padding:1px 6px;outline:none}
+.t-rename-input:focus{border-color:var(--seal);box-shadow:0 0 0 2px rgba(161,40,33,.3)}
 .doc-trash{color:var(--seal)}
 .btn{border:1px solid var(--rule);background:#fff;color:var(--ink);font-family:var(--sans);font-size:12.5px;
   padding:6px 12px;border-radius:7px;cursor:pointer}
 .btn:hover{border-color:var(--seal);color:var(--seal)}
 
+/* 문서 경로 캡션 — 고정 바 대신 렌더된 본문 맨 위에 자연스럽게 얹는다 */
+.doc-caption{max-width:860px;margin:0 auto;padding:24px 40px 0;font-family:var(--mono);
+  font-size:11px;letter-spacing:.02em;color:var(--ink-faint);word-break:break-all}
+/* 만든 날·고친 날 — 경로보다 한 단 더 물러서게 두어 본문 읽기를 방해하지 않는다 */
+.doc-caption-time{margin-top:3px;font-size:10.5px;color:var(--ink-faint);opacity:.75;word-break:normal}
+
+/* "더 보기" 도구 메뉴(새 탭 열기·휴지통) — 목차와 같은 드롭다운 패턴 재사용 */
+.tools-wrap{position:relative;display:inline-flex}
+.tools-toggle{padding:6px 11px}
+.tools-toggle .tools-ico{font-size:15px;line-height:1;letter-spacing:1px}
+.tools-toggle.active{border-color:var(--seal);color:var(--seal)}
+.tools-menu{position:absolute;top:calc(100% + 6px);right:0;display:none;min-width:190px;
+  background:#fff;border:1px solid var(--rule);border-radius:10px;padding:6px;
+  box-shadow:0 16px 44px rgba(26,24,20,.20);z-index:40}
+.tools-menu.open{display:block}
+.tools-menu .btn{display:block;width:100%;text-align:left;border:0;background:none;
+  padding:7px 10px;border-radius:7px;font-size:13px}
+.tools-menu .btn:hover{background:var(--paper-2);color:var(--ink)}
+
 #docframe{flex:1;min-height:0;display:flex;flex-direction:column}
 #docframe[hidden]{display:none}
 /* 본문 컨테이너는 항상 남은 높이를 채운다. 기본은 스크롤, iframe일 땐 자체 스크롤 */
-#docbody{flex:1;min-height:0;overflow-y:auto}
-#docbody.iframe-host{overflow:hidden}
+.docbody{flex:1;min-height:0;overflow-y:auto}
+.docbody.iframe-host{overflow:hidden;display:flex;flex-direction:column}
+.docbody.iframe-host .doc-caption{flex:0 0 auto;max-width:none;padding:12px 20px}
 
 /* 마크다운 본문 */
 .markdown-body{max-width:860px;margin:0 auto;padding:44px 40px 120px;font-family:var(--serif);
@@ -204,10 +382,14 @@ body.preview-public .is-private{display:none !important}
 @keyframes anchorFlash{0%,28%{background:#F6E27A88}100%{background:transparent}}
 
 /* 목차 드롭다운 (도구바) */
-.doc-bar{position:relative;z-index:5} /* 메뉴가 본문 위로 오도록 */
 .toc-wrap{position:relative;display:inline-flex}
 .toc-toggle{display:inline-flex;align-items:center;gap:5px}
 .toc-toggle .toc-ico{font-size:13px;line-height:1}
+/* 분할하면 패널이 좁아지므로 목차 버튼은 아이콘만 남기고, 본문 여백도 줄여 읽을 폭을 확보한다 */
+body.has-split .toc-label{display:none}
+body.has-split .toc-toggle{padding:6px 9px}
+body.has-split .markdown-body{padding:28px 26px 100px;font-size:15.5px}
+body.has-split .doc-caption{padding:16px 26px 0}
 .toc-toggle .toc-caret{font-size:9px;opacity:.7;transition:transform .15s}
 .toc-toggle.active{border-color:var(--seal);color:var(--seal)}
 .toc-toggle.active .toc-caret{transform:rotate(180deg)}
@@ -225,7 +407,7 @@ body.preview-public .is-private{display:none !important}
 .toc-item.active{background:var(--paper-3);color:var(--seal);font-weight:700}
 
 /* html/이미지 뷰 */
-.doc-iframe{width:100%;height:100%;border:0;background:#fff}
+.doc-iframe{width:100%;flex:1;min-height:0;border:0;background:#fff}
 .doc-image-wrap{display:grid;place-items:center;padding:40px;min-height:100%}
 .doc-image-wrap img{max-width:100%;max-height:84vh;border:1px solid var(--rule);border-radius:8px;
   box-shadow:0 10px 40px rgba(26,24,20,.12);background:#fff}
@@ -238,4 +420,9 @@ mark{background:#F6E27A;color:inherit;border-radius:2px;padding:0 1px}
   #main{height:54vh}
   body.sidebar-collapsed #sidebar{margin-left:0;display:none}
   body.sidebar-collapsed #main{height:100vh}
+  /* 좁은 화면에선 좌우 분할이 의미가 없다 — 위아래로 쌓는다 */
+  .panes{flex-direction:column}
+  .doc-pane{flex:1 1 0 !important}
+  .doc-pane + .doc-pane{border-left:0;border-top:1px solid var(--rule)}
+  .pane-splitter{display:none}
 }

@@ -1,6 +1,6 @@
 {
   "name": "doc-hub-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "내 모든 문서 허브를 한 창에서 살아있게 보는 데스크톱 앱",
   "main": "main.js",
   "author": "doc-hub",
@@ -25,6 +25,7 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
       "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,

@@ -32,7 +32,12 @@
           <p id="emptyMsg">상단 ＋ 로 허브 폴더를 추가하거나,<br>프로젝트에서 <code>/doc-hub</code> 를 실행하세요.</p>
         </div>
       </div>
-      <!-- 선택 시 <webview> 가 여기에 동적으로 들어간다 -->
+      <div id="paneBHead" class="pane-b-head" hidden>
+        <span id="paneBTitle" class="pane-b-title"></span>
+        <button id="btnCloseSplit" class="icon-btn small light" title="분할 닫기"></button>
+      </div>
+      <div id="splitDivider" class="split-divider" hidden></div>
+      <!-- 열린 프로젝트마다 <webview> 가 여기 동적으로 추가되고, 각자 절대좌표로 배치된다 -->
     </main>
   </div>
 

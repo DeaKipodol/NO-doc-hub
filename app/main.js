@@ -10,6 +10,15 @@ const registry = require("./registry");
 
 let mainWindow = null;
 
+/* ---------- 진단 로그 (DOCHUB_DEBUG=1 일 때만) ----------
+   "왜 화면이 새로 그려졌나"를 추적하려면 워처·빌드·렌더러 동작을 한 줄로 이어 봐야 한다. */
+const DEBUG = process.env.DOCHUB_DEBUG === "1";
+function dlog() {
+  if (!DEBUG) return;
+  const t = new Date().toISOString().slice(11, 23);
+  console.log("[dochub " + t + "]", Array.prototype.join.call(arguments, " "));
+}
+
 /* ---------- 앱 설정 (기록부 경로 등) ---------- */
 function configPath() {
   return path.join(app.getPath("userData"), "config.json");
@@ -89,46 +98,84 @@ function deriveName(docsRoot) {
   return (label || base) + " 문서 허브";
 }
 
-/* ---------- 백그라운드 워처 ---------- */
-let watcher = null;
-let watchTimer = null;
-let watchedRoot = null;
+/* ---------- 백그라운드 워처 ----------
+   여러 프로젝트를 동시에 탭/분할로 열어둘 수 있으므로, docsRoot 별로 워처를
+   독립적으로 유지한다 (하나 선택 시 이전 걸 끄지 않음 — 열려있는 모든 탭이 라이브 갱신됨). */
+const watchers = new Map(); // docsRoot -> { watcher, timer }
 
-// build.py 생성물 → 감시 무시 (안 그러면 빌드→감지→빌드 무한루프)
-function isGenerated(rel) {
+/* build.py 가 실제로 굽는 것만 감시한다.
+   build.py 가 쳐다보지도 않는 파일(에디터 임시파일 · .DS_Store · .git 내부)이 바뀌었을 때
+   다시 구워봐야 결과물은 한 글자도 안 달라진다 — 수십 MB 를 다시 쓰고 알림만 띄우는 낭비다.
+   아래 목록은 _hub/build.py 의 MD_EXT/HTML_EXT/IMG_EXT · SKIP_NAMES · DEFAULT_SKIP 과 맞춰둔 것.
+   (build.py 의 hub.config.json skip_dirs 사용자 추가분은 여기 반영되지 않는다 —
+    그런 폴더의 변경은 헛빌드 한 번으로 끝나므로 굳이 설정을 두 곳에서 읽지 않는다.) */
+const DOC_EXT = new Set([".md", ".markdown", ".html", ".htm",
+                         ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"]);
+const SKIP_DIRS = new Set(["_hub", ".git", "__pycache__", ".obsidian", "node_modules"]);
+const GENERATED = new Set(["index.html", "index.dev.html"]); // 허브 진입점(최상위) — build.py 자신의 산출물
+
+function shouldIgnore(docsRoot, rel) {
   const r = rel.replace(/\\/g, "/");
-  if (r.includes("/_hub/") || r.startsWith("_hub/")) return true;
-  const base = path.basename(r);
-  return base === "index.html" || base === "index.dev.html" || base === ".gitignore";
+  if (GENERATED.has(r)) return true;
+  const parts = r.split("/");
+  // 무시 폴더 안의 변경, 그리고 그 폴더 자체의 이벤트(빌드가 _hub 에 쓰면 _hub 도 바뀐 것으로 온다)
+  if (parts.some((seg) => SKIP_DIRS.has(seg))) return true;
+  const base = parts[parts.length - 1];
+  if (base.startsWith(".")) return true;                       // .DS_Store · ._foo 등 점파일
+  if (/(~|\.swp|\.swx|\.tmp|\.part|\.crdownload)$/i.test(base)) return true; // 에디터·다운로드 임시파일
+  const dot = base.lastIndexOf(".");
+  if (dot > 0 && DOC_EXT.has(base.slice(dot).toLowerCase())) return false; // 문서 — 삭제된 것도 여기서 통과
+  // 나머지는 폴더일 때만 통과(트리가 바뀐 것이므로). 확장자로 판정하면 안 된다 —
+  // "05.테스트" 같은 폴더 이름이 흔해서 점 뒤를 확장자로 오인하면 폴더 변경을 통째로 놓친다.
+  // 지워진 폴더는 stat 이 실패해 무시되지만, 그 안의 문서 삭제 이벤트가 따로 오므로 갱신은 된다.
+  try {
+    return !fs.statSync(path.join(docsRoot, r)).isDirectory();
+  } catch (e) {
+    return true; // 이미 사라진 이름 = 임시파일(XXB9Z84b 류)이거나 지워진 폴더
+  }
 }
 
 function startWatch(docsRoot) {
-  stopWatch();
   if (!docsRoot || !fs.existsSync(docsRoot)) return;
-  watchedRoot = docsRoot;
+  if (watchers.has(docsRoot)) return; // 이미 감시 중인 프로젝트
   try {
-    watcher = fs.watch(docsRoot, { recursive: true }, (_evt, filename) => {
-      if (filename && isGenerated(filename)) return;
-      clearTimeout(watchTimer);
-      watchTimer = setTimeout(async () => {
+    // changed: 디바운스 구간에 바뀐 파일들. "무엇이 바뀌었는지" 알려주려고 모아둔다.
+    const entry = { watcher: null, timer: null, changed: new Set() };
+    entry.watcher = fs.watch(docsRoot, { recursive: true }, (_evt, filename) => {
+      // filename 없는 이벤트는 무엇이 바뀐지 알 수 없다 — 그것만으로 수십 MB 를 다시 굽지 않는다(⌘R 로 수동 갱신).
+      if (!filename || shouldIgnore(docsRoot, filename)) {
+        dlog("watch skip", path.basename(docsRoot), String(filename));
+        return;
+      }
+      dlog("watch HIT", path.basename(docsRoot), filename);
+      entry.changed.add(filename);
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(async () => {
+        const files = Array.from(entry.changed);
+        entry.changed.clear();
+        dlog("build+notify", path.basename(docsRoot), JSON.stringify(files));
         await buildProject(docsRoot);
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send("project:changed", { docsRoot });
+          mainWindow.webContents.send("project:changed", { docsRoot, files });
         }
       }, 400); // 디바운스: 연속 저장을 한 번으로
     });
+    watchers.set(docsRoot, entry);
   } catch (e) {
     /* recursive 미지원 등 — 조용히 무시 */
   }
 }
-function stopWatch() {
-  if (watcher) {
-    try {
-      watcher.close();
-    } catch (e) {}
-  }
-  watcher = null;
-  watchedRoot = null;
+function stopWatch(docsRoot) {
+  const entry = watchers.get(docsRoot);
+  if (!entry) return;
+  try {
+    entry.watcher.close();
+  } catch (e) {}
+  clearTimeout(entry.timer);
+  watchers.delete(docsRoot);
+}
+function stopAllWatch() {
+  Array.from(watchers.keys()).forEach(stopWatch);
 }
 
 /* ---------- 기록부(registry) 감시 — 스킬이 새 허브를 기록하면 앱 목록에 즉시 반영 ---------- */
@@ -177,6 +224,7 @@ function registerIpc() {
 
   ipcMain.handle("project:select", async (_e, docsRoot) => {
     // 선택 즉시 최신화 후 감시 시작
+    dlog("project:select", path.basename(docsRoot));
     const res = await buildProject(docsRoot);
     startWatch(docsRoot);
     const idx = indexFileFor(docsRoot, null);
@@ -223,13 +271,13 @@ function registerIpc() {
   });
 
   ipcMain.handle("project:remove", (_e, docsRoot) => {
-    if (watchedRoot && path.resolve(watchedRoot) === path.resolve(docsRoot)) stopWatch();
+    stopWatch(docsRoot);
     registry.removeByRoot(registryPath(), docsRoot);
     return listProjects();
   });
 
   ipcMain.handle("project:trash", async (_e, docsRoot) => {
-    if (watchedRoot && path.resolve(watchedRoot) === path.resolve(docsRoot)) stopWatch();
+    stopWatch(docsRoot);
     try {
       await shell.trashItem(path.resolve(docsRoot));
     } catch (e) {
@@ -260,6 +308,115 @@ function registerIpc() {
     return { ok: true };
   });
 
+  // 여러 파일을 한꺼번에 휴지통으로 — 개별 검증은 file:trash 와 동일 패턴, 실패는 fail-soft(개별 결과 반환).
+  // build.py 재실행/이벤트 브로드캐스트는 개별이 아니라 배치 종료 후 딱 1회만(불필요한 중복 빌드 방지).
+  ipcMain.handle("file:trashMany", async (_e, payload) => {
+    const docsRoot = payload && payload.docsRoot;
+    const relPaths = (payload && payload.relPaths) || [];
+    if (!docsRoot || !relPaths.length) return { ok: false, error: "경로 없음" };
+    const rootAbs = path.resolve(docsRoot);
+    const results = [];
+    for (const relPath of relPaths) {
+      const abs = path.resolve(path.join(docsRoot, relPath));
+      if (abs !== rootAbs && !abs.startsWith(rootAbs + path.sep)) {
+        results.push({ relPath, ok: false, error: "허용되지 않은 경로" });
+        continue;
+      }
+      try {
+        await shell.trashItem(abs);
+        results.push({ relPath, ok: true });
+      } catch (e) {
+        results.push({ relPath, ok: false, error: String(e) });
+      }
+    }
+    await buildProject(docsRoot);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("project:changed", { docsRoot });
+    }
+    return { ok: results.every((r) => r.ok), results };
+  });
+
+  // 여러 파일을 한꺼번에 다른 폴더로 이동. destDir 은 docsRoot 기준 상대경로("" = 최상위).
+  ipcMain.handle("file:moveMany", async (_e, payload) => {
+    const docsRoot = payload && payload.docsRoot;
+    const relPaths = (payload && payload.relPaths) || [];
+    const destDir = payload && typeof payload.destDir === "string" ? payload.destDir : null;
+    if (!docsRoot || !relPaths.length || destDir === null) return { ok: false, error: "경로 없음" };
+    const rootAbs = path.resolve(docsRoot);
+    const destAbs = path.resolve(path.join(docsRoot, destDir));
+    // destDir === "" 이면 destAbs === rootAbs 이므로, startsWith(sep) 만으로는 최상위 이동이 걸러져버린다.
+    if (destAbs !== rootAbs && !destAbs.startsWith(rootAbs + path.sep)) {
+      return { ok: false, error: "허용되지 않은 대상 경로" };
+    }
+    try {
+      fs.mkdirSync(destAbs, { recursive: true });
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+    const results = [];
+    for (const relPath of relPaths) {
+      const srcAbs = path.resolve(path.join(docsRoot, relPath));
+      if (srcAbs !== rootAbs && !srcAbs.startsWith(rootAbs + path.sep)) {
+        results.push({ relPath, ok: false, error: "허용되지 않은 경로" });
+        continue;
+      }
+      const targetAbs = path.join(destAbs, path.basename(srcAbs));
+      if (path.resolve(targetAbs) === srcAbs) {
+        results.push({ relPath, ok: false, error: "이미 그 위치에 있습니다" });
+        continue;
+      }
+      // fs.rename 은 대상이 이미 있으면 조용히 덮어쓰므로, 미리 검사해 명시적으로 막는다.
+      if (fs.existsSync(targetAbs)) {
+        results.push({ relPath, ok: false, error: "대상에 같은 이름의 파일이 있습니다" });
+        continue;
+      }
+      try {
+        fs.renameSync(srcAbs, targetAbs);
+        results.push({ relPath, ok: true });
+      } catch (e) {
+        results.push({ relPath, ok: false, error: String(e) });
+      }
+    }
+    await buildProject(docsRoot);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("project:changed", { docsRoot });
+    }
+    return { ok: results.every((r) => r.ok), results };
+  });
+
+  // 파일 이름 바꾸기 — 같은 폴더 안에서 이름만. newName 은 경로가 아니라 "이름"이어야 한다
+  // (다른 폴더로 옮기는 일은 file:moveMany 의 몫이고, 여기서 경로를 허용하면 문서 루트 밖으로 나갈 수 있다).
+  ipcMain.handle("file:rename", async (_e, payload) => {
+    const docsRoot = payload && payload.docsRoot;
+    const relPath = payload && payload.relPath;
+    const newName = payload && typeof payload.newName === "string" ? payload.newName.trim() : "";
+    if (!docsRoot || !relPath || !newName) return { ok: false, error: "경로 없음" };
+    if (/[\\/]/.test(newName) || newName === "." || newName === "..") {
+      return { ok: false, error: "이름에 / 나 \\ 는 쓸 수 없습니다" };
+    }
+    const rootAbs = path.resolve(docsRoot);
+    const srcAbs = path.resolve(path.join(docsRoot, relPath));
+    if (!srcAbs.startsWith(rootAbs + path.sep)) return { ok: false, error: "허용되지 않은 경로" };
+    if (!fs.existsSync(srcAbs)) return { ok: false, error: "원본 파일이 없습니다" };
+    const destAbs = path.resolve(path.join(path.dirname(srcAbs), newName));
+    if (destAbs === srcAbs) return { ok: true, relPath };  // 같은 이름 — 할 일 없음
+    // fs.rename 은 대상이 있으면 조용히 덮어쓴다. 다만 맥 기본 파일시스템은 대소문자를 구분하지 않아
+    // "a.md → A.md" 같은 변경도 existsSync 가 참이 되므로, 그 경우만 통과시킨다.
+    if (fs.existsSync(destAbs) && destAbs.toLowerCase() !== srcAbs.toLowerCase()) {
+      return { ok: false, error: "같은 이름의 파일이 이미 있습니다" };
+    }
+    try {
+      fs.renameSync(srcAbs, destAbs);
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+    await buildProject(docsRoot);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("project:changed", { docsRoot });
+    }
+    return { ok: true, relPath: path.relative(rootAbs, destAbs).split(path.sep).join("/") };
+  });
+
   ipcMain.handle("settings:get", () => ({
     registryPath: registryPath(),
     defaultRegistryPath: registry.DEFAULT_REGISTRY,
@@ -273,10 +430,23 @@ function registerIpc() {
     return listProjects();
   });
 
+  // 렌더러 쪽 동작도 같은 로그에 이어 붙인다 (화면이 왜 다시 그려졌는지 추적용)
+  ipcMain.on("debug:log", (_e, msg) => dlog("renderer:", String(msg)));
+
   ipcMain.handle("reveal", (_e, p) => {
     try {
       shell.showItemInFolder(path.resolve(p));
     } catch (e) {}
+  });
+
+  // 허브 안 "새 탭으로 열기" 전용 — <webview> 는 allowpopups=false 라 window.open 이 막히므로,
+  // 메인 프로세스가 대신 OS 기본 브라우저로 열어준다. file:// 로만 제한(임의 URL 오픈 방지).
+  ipcMain.handle("shell:openExternal", (_e, url) => {
+    if (typeof url !== "string" || !url.startsWith("file://")) {
+      return { ok: false, error: "허용되지 않은 URL" };
+    }
+    shell.openExternal(url);
+    return { ok: true };
   });
 }
 
@@ -313,7 +483,7 @@ function createWindow() {
   });
   mainWindow.loadFile(path.join(__dirname, "renderer", "index.html"));
   mainWindow.on("closed", () => {
-    stopWatch();
+    stopAllWatch();
     stopRegistryWatch();
     mainWindow = null;
   });

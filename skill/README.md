@@ -11,12 +11,17 @@ Double-click `index.html` to browse all your `.md`, `.html`, and image files in 
 ## Features
 
 - **Offline-first** — all content baked into `data.public.js` at build time; opens from `file://`
-- **Tree sidebar** with collapsible folders and scroll-state memory
+- **Tree sidebar** with collapsible folders, drag-to-resize width, and scroll-state memory
 - **Full-text search** by title and path
+- **Tabs & split view** — open several documents as tabs, drag one to the right edge to read two side by side
+- **Sort** by name, newest created, or recently edited — the sidebar and the home screen share one setting
+- **Timestamps on the home screen** — each card can show *created* and *edited* time, toggled independently (so a document an AI just wrote is obvious at a glance)
+- **Reading-position memory** — every document reopens where you stopped reading
 - **Table of contents** dropdown per Markdown document
 - **Anchor deep-links** — GitHub-compatible heading IDs, `#path::section` URL scheme
 - **Public / private split** — mark folders as private; excluded from committed `index.html`, never leak into `data.public.js`
 - **Auto-rebuild hooks** — integrates with Claude Code's `PostToolUse` hook, or run `watch.py` for manual-edit detection
+- **File management** *(desktop app only)* — rename a file inline in the sidebar, multi-select to move or trash in bulk
 
 ---
 

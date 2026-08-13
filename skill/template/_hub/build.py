@@ -112,14 +112,18 @@ def collect(cfg):
                 continue
             priv = is_private(rel)
 
+            # 정렬용 시간값(초). 생성순=ctime(맥은 birthtime), 편집순=mtime.
+            st = entry.stat()
+            mtime = int(st.st_mtime)
+            ctime = int(getattr(st, "st_birthtime", st.st_ctime))
             # 제목은 파일명(확장자 뗀 것)을 쓴다 — 문서 첫 줄(H1)이 아니라.
             if kind == "md":
                 text = entry.read_text(encoding="utf-8", errors="replace")
-                meta = {"type": "md", "title": entry.stem, "content": text}
+                meta = {"type": "md", "title": entry.stem, "content": text, "mtime": mtime, "ctime": ctime}
             elif kind == "html":
-                meta = {"type": "html", "title": entry.stem}
+                meta = {"type": "html", "title": entry.stem, "mtime": mtime, "ctime": ctime}
             else:
-                meta = {"type": "image", "title": entry.stem}
+                meta = {"type": "image", "title": entry.stem, "mtime": mtime, "ctime": ctime}
             if priv:
                 meta["private"] = True
             files[rel] = meta

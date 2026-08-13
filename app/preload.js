@@ -18,4 +18,5 @@ contextBridge.exposeInMainWorld("hub", {
     ipcRenderer.on("registry:changed", () => cb()),
   onRefresh: (cb) =>
     ipcRenderer.on("menu:refresh", () => cb()),
+  debugLog: (msg) => ipcRenderer.send("debug:log", msg),
 });

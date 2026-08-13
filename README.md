@@ -14,6 +14,31 @@ Start with the skill. Add the app later only if you find yourself juggling sever
 
 ---
 
+## What's new in 0.2.0
+
+**Reading**
+- **Tabs and split view** — open several documents as tabs; drag one to the right edge of the
+  pane to read two side by side. Tabs, split ratio, and reading position survive a rebuild.
+- **Home screen at a glance** — the stat cards double as a filter (docs / visual assets /
+  images), and every card can show **created** and **edited** time. Each timestamp is toggled
+  on its own, so a document an AI just wrote is obvious without opening anything.
+- **Sort** by name, newest created, or recently edited — the sidebar tree and the home screen
+  share one setting, and the sort key is highlighted on the cards.
+- **Reading-position memory** — each document reopens exactly where you stopped.
+- **Resizable sidebar** with pixel-measured middle-ellipsis filenames.
+
+**File management** (desktop app only — a static hub opened by double-click stays read-only)
+- **Rename in place** — the pencil next to a file in the sidebar, or `F2` on the open
+  document. The extension is kept for you, so a document can't vanish from the hub by losing
+  its `.md`. Open tabs follow the new name.
+- **Multi-select** with ⌘/Shift-click or drag-sweep → move to another folder or trash in bulk.
+
+**Desktop app**
+- Project tabs with split view, live rebuild on file change, and a background watcher that
+  ignores generated files instead of rebuilding in a loop.
+
+---
+
 ## Repository layout
 
 ```
